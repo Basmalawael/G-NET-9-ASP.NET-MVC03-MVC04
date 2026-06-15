@@ -22,6 +22,8 @@ namespace MVC_4____5
             builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>)); // because GenericRepository
             builder.Services.AddScoped<IMemberService, MemberService>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+            builder.Services.AddScoped<ITrainerService , TrainerService>(); //4 
+            builder.Services.AddScoped<IPlanServices, PlanServices>();
 
 
             builder.Services.AddDbContext<GymDbContext>(options =>

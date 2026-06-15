@@ -66,22 +66,25 @@ namespace GymManagement.BLL.Service.Class
         }
 
 
-        public async Task<bool> DeleteMemberAsync(int memberId, CancellationToken ct = default)
+        public async Task<bool> DeleteMemberAsync(int memberId)
         {
-            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(memberId, ct);
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(memberId);
 
             if (member is null) return false;
 
 
-           var HasActiveBooking = await _unitOfWork.GetRepository<Booking>().AnyAysnc(B=>B.MemberId == memberId && B.Session.StartDate > DateTime.Now);//Exception  
-            if (HasActiveBooking) return false;
+            var HasActiveBooking = await _unitOfWork.GetRepository<Booking>()
+                    .AnyAysnc(B => B.MemberId == memberId && B.Session != null && B.Session.StartDate > DateTime.Now); if (HasActiveBooking) return false;
+
 
             _unitOfWork.GetRepository<Member>().DeleteAsync(member);
 
-            var result = await _unitOfWork.SaveChangesAsync();
+             await _unitOfWork.SaveChangesAsync();
 
-            return result > 0;
+            return true;
         }
+
+    
 
         public async Task<IEnumerable<MemberViewModel>> GetAllAsync(CancellationToken ct = default)
         {

@@ -29,6 +29,6 @@ namespace GymManagement.BLL.Service.Interface
         Task<bool> UpdateMemberAsync(int id, MemberToUpdateViewModel model, CancellationToken ct = default);
 
         //Delete Member :
-        Task<bool> DeleteMemberAsync(int memberId, CancellationToken ct = default);
+        Task<bool> DeleteMemberAsync(int memberId);
     }
 }

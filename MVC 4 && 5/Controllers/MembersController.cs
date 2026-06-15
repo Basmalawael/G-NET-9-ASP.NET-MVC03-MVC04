@@ -135,10 +135,12 @@ namespace GymManagement.PL.Controllers
         #endregion
 
         #region Delete :
+
         //Get :: BaseURL/ Members /Delete/{id} => show Validation Page 
-        public async Task<IActionResult> Delete(int id, CancellationToken ct)
+        [HttpGet]
+        public async Task<IActionResult>Delete(int id)
         {
-            var member = await _memberService.GetMemberDetailsByIdAsync(id, ct);
+            var member = await _memberService.GetMemberDetailsByIdAsync(id);
 
             if (member is null)
             {
@@ -150,21 +152,19 @@ namespace GymManagement.PL.Controllers
 
         }
    
-                [HttpPost]
-                public async Task<IActionResult> DeleteConfirmed([FromRoute] int id , CancellationToken ct)
-                {
-                    var result = await _memberService.DeleteMemberAsync(id, ct);
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id )
+        {
+           var result = await _memberService.DeleteMemberAsync(id);
 
-                    if (result)
-                        TempData["SuccessMessage"] = "Member Deleted Successfully";
-                    else
-                        TempData["ErrorMessage"] = "Failed To Delete Member";
-                    return RedirectToAction(nameof(Index));
-                }
+            if (result)
+                TempData["SuccessMessage"] = "Member Deleted Successfully";
+            else
+                 TempData["ErrorMessage"] = "Failed To Delete Member";
+                   return RedirectToAction(nameof(Index));
+        }
 
-
-
- 
         #endregion
     }
 }

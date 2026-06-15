@@ -30,7 +30,7 @@ namespace GymManagement.DAL.Repository.Classes
         //Any Aysnc :
         public async Task<bool> AnyAysnc(Expression<Func<T, bool>> Predicate, CancellationToken ct = default)
         {
-            return await _dbcontext.Set<T>().AsNoTracking().AllAsync(Predicate,ct);
+            return await _dbcontext.Set<T>().AsNoTracking().AnyAsync(Predicate,ct);
 ;        }
 
         // Delted Aysnc :

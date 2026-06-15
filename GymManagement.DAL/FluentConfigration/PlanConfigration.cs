@@ -22,7 +22,7 @@ namespace MVC1.FluentConfigration
 
             builder.ToTable(TB =>
             {
-                TB.HasCheckConstraint("PlanCheck ", "DurationDays Between 1 and 365");
+                TB.HasCheckConstraint("PlanCheck", "DurationDays BETWEEN 1 AND 365");
             });
 
 
