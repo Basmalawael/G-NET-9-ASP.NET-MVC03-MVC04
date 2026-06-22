@@ -95,7 +95,7 @@ namespace MVC_4____5.Controllers
 
             var result = await _trainerService.UpdateTrainerAysnc(id, model, ct);
 
-            if (result)//True
+            if (result.success)//True
                 TempData["SuccessMessage"] = "TrainerUpdateSuccessfully";
             else
                 TempData["ErrorMessage"] = "Failed To Update Trainer";
@@ -130,7 +130,7 @@ namespace MVC_4____5.Controllers
         {
             var result = await _trainerService.DeleteTrainerAsync(id, ct);
 
-            if (result)//True // Delete Trainer :
+            if (result.success)//True // Delete Trainer :
 
                 TempData["SuccessMessage"] = "Trainer Delete Successfully";
             else

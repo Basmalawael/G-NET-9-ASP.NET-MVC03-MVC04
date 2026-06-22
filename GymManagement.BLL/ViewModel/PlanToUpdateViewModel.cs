@@ -23,5 +23,7 @@ namespace GymManagement.BLL.ViewModel
         [Required]
         public string Description { get; set; }
 
+     
+
     }
 }

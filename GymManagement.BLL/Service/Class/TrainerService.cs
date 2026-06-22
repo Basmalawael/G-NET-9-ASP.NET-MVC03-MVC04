@@ -1,5 +1,7 @@
-﻿using GymManagement.BLL.Service.Interface;
+﻿using AutoMapper;
+using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
+using GymManagement.BLL.ViewModel.Common;
 using GymManagement.DAL.Models;
 using GymManagement.DAL.Repository.Classes;
 using GymManagement.DAL.Repository.Interface;
@@ -20,11 +22,11 @@ namespace GymManagement.BLL.Service.Class
         #region Connection DataBase :: 
 
         private readonly IUnitOfWork _unitOfWork;
-
-        //Conection DataBase 
-        public TrainerService(IUnitOfWork unitOfWork)
+        private readonly IMapper _mapper;
+        public TrainerService (UnitOfWork unitOfWork, IMapper mapper)
         {
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
         }
 
         #endregion
@@ -33,34 +35,27 @@ namespace GymManagement.BLL.Service.Class
 
 
         #region  Create Trainer :
-        public async Task<bool> CreateTrainerAysnc(CreateTrainerViewModel Createtrainer, CancellationToken ct = default)
+        public async Task<Result> CreateTrainerAysnc(CreateTrainerViewModel Createtrainer, CancellationToken ct = default)
         {
-           // Check // Email && Phone Eixt OR Not ?
-           // 
-           var EmailExist = await _unitOfWork.GetRepository<Trainer>().AnyAysnc(X => X.Email == Createtrainer.Email);
-           var PhoneExist = await _unitOfWork.GetRepository<Trainer>().AnyAysnc(X => X.Phone == Createtrainer.Phone);
-            if (EmailExist || PhoneExist) return false;
+            // Check // Email && Phone Eixt OR Not ?
+            // 
+            var EmailExist = await _unitOfWork.GetRepository<Trainer>().AnyAysnc(X => X.Email == Createtrainer.Email);
+
+            if (EmailExist)  return Result.Validation("This email address is already registered."); 
+
+            var PhoneExist = await _unitOfWork.GetRepository<Trainer>().AnyAysnc(X => X.Phone == Createtrainer.Phone);
+
+            if (PhoneExist) return Result.Validation("This phone number is already in use by another member.");
 
             //Add To Trainer :
 
-            var trainer = new Trainer()
-            {
-                Name = Createtrainer.Name,
-                Email = Createtrainer.Email,
-                Phone = Createtrainer.Phone,
-                Specialty = Createtrainer.Specialty,
-
-                Address = new Address()
-                {
-                      City = Createtrainer.City,
-                    Street = Createtrainer.Street,
-             BuldingNumber = Createtrainer.BuildingNumber
-                },
-            };
+            var trainer = _mapper.Map<CreateTrainerViewModel, Trainer>(Createtrainer);
+            
 
             _unitOfWork.GetRepository<Trainer>().AddAsync(trainer);
-            var result = await _unitOfWork.SaveChangesAsync();   // Unit of Work .. Save 
-            return result > 0; //True 
+            var result = await _unitOfWork.SaveChangesAsync(ct);  
+            // Unit of Work .. Save 
+            return result > 0 ? Result.OK() : Result.Fail("Failed To Create Trainer "); //True 
         }
 
  
@@ -74,23 +69,9 @@ namespace GymManagement.BLL.Service.Class
 
             if (!trainers.Any()) return [];
 
-            // موجوديين ؟؟
-            List<TrainerViewModel> trainerVM = new List<TrainerViewModel>();
-
-            foreach (var trainer in trainers )
-            {
-                var trainerViewModel = new TrainerViewModel()
-                {
-                    Id    = trainer.Id,
-                    Name  = trainer.Name,
-                    Phone = trainer.Phone,
-                    Email = trainer.Email,
-                    Specialty = trainer.Specialty.ToString()
-                };
-                trainerVM.Add(trainerViewModel);
-
-            }
-            return trainerVM;
+            // موجوديين ؟
+            return _mapper.Map<IEnumerable<TrainerViewModel>>(trainers);
+           
         }
 
       
@@ -107,18 +88,8 @@ namespace GymManagement.BLL.Service.Class
 
             //Table .. Trainer 
             //Return .. 
-            var trainerVM = new TrainerViewModel()
-            {
-                Name = trainer.Name,
-                Phone = trainer.Phone,
-                Email = trainer.Email,
-                DateOfBirth = trainer.DateOfBirth.ToShortDateString(),
-                Specialty = trainer.Specialty.ToString(),
-                Address = trainer.Address != null
-                ? $"{trainer.Address.BuldingNumber} - {trainer.Address.Street} - {trainer.Address.City}" : "No Address Provided"
-
-            };
-            return trainerVM;
+            //Address ,, Specialty 
+            return _mapper.Map<Trainer, TrainerViewModel>(trainer);
 
         }
         #endregion
@@ -131,59 +102,52 @@ namespace GymManagement.BLL.Service.Class
             if (trainer == null) return null;
 
             else
-                return new TrainerToUpateViewModel()
-                {
-                    Name = trainer.Name,
-                    Email = trainer.Email,
-                    Phone = trainer.Phone,
-                    Street = trainer.Address.Street,
-                    City = trainer.Address.City,
-                    BuildingNumber = trainer.Address.BuldingNumber,
-                    Specialty = trainer.Specialty
-                };
+                return _mapper.Map<Trainer, TrainerToUpateViewModel>(trainer);
 
         }
 
-        public async Task<bool> UpdateTrainerAysnc(int id, TrainerToUpateViewModel model, CancellationToken ct = default)
+        public async Task<Result> UpdateTrainerAysnc(int id, TrainerToUpateViewModel model, CancellationToken ct = default)
         {
             var trainer = await _unitOfWork.GetRepository<Trainer>().GetByIdAsync(id, ct);
 
             //Check Email And Phone :
             var EmailExist = await _unitOfWork.GetRepository<Trainer>().AnyAysnc(T => T.Email == model.Email && T.Id != id);
+
+            if (EmailExist) return Result.Validation("This email address is already registered.");
+            
+            
             var PhoneExist = await _unitOfWork.GetRepository<Trainer>().AnyAysnc(T => T.Phone == model.Phone && T.Id != id);
 
-            if (EmailExist || PhoneExist) return false;
+            if (PhoneExist) return Result.Validation("This phone number is already in use by another member.");
+         
 
-            trainer.Name = model.Name;
-            trainer.Email = model.Email;
-            trainer.Phone = model.Phone;
-            trainer.Specialty = model.Specialty;
-            trainer.Address.City = model.City;
-            trainer.Address.Street = model.Street;
-            trainer.Address.BuldingNumber = model.BuildingNumber;
+            _mapper.Map(model , trainer); 
+
             trainer.UpdatedAt = DateTime.Now;
 
             var result = await _unitOfWork.SaveChangesAsync();
 
-            return result > 0;
+            return result > 0 ? Result.OK() : Result.Fail("Failed To Update Trainer");
         }
 
         #endregion
 
         #region Delete :
-        public async Task<bool> DeleteTrainerAsync(int trainerId, CancellationToken ct = default)
+        public async Task<Result> DeleteTrainerAsync(int trainerId, CancellationToken ct = default)
         {
             var trainer = await _unitOfWork.GetRepository<Trainer>().GetByIdAsync(trainerId, ct);
-            if (trainer is null) return false;
+            if (trainer is null) return Result.Validation("Trainer Not Found");
 
             // في السيرفيس (TrainerService.cs)
           _unitOfWork.GetRepository<Trainer>().DeleteAsync(trainer);
 
             var result = await _unitOfWork.SaveChangesAsync(ct);
 
-            return result > 0;
+            return result > 0 ? Result.OK() : Result.Fail("Failed To Deleted Trainer ");
 
         }
+
+       
 
         #endregion
 

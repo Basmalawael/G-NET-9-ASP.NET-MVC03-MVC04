@@ -14,11 +14,13 @@ namespace GymManagement.DAL.Repository.Classes
     {
         private readonly GymDbContext _dbcontext;
         private readonly Dictionary<string, object> _repositories = []; 
-        public UnitOfWork(GymDbContext dbcontext)
+        public UnitOfWork(GymDbContext dbcontext , ISessionRepository sessionRepo)
         {
-            _dbcontext = dbcontext; 
+            _dbcontext = dbcontext;
+            SessionRepo = sessionRepo;
         }
 
+        public ISessionRepository SessionRepo {get;}
 
         public IGenericRepository<T> GetRepository<T>() where T : BaseEntity, new()
         {

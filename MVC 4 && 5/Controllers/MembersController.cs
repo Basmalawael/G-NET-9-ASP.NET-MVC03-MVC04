@@ -10,9 +10,11 @@ namespace GymManagement.PL.Controllers
     {
         //Member Service :
         private readonly IMemberService _memberService;
-        public MembersController(IMemberService memberService)
+        private readonly IAttachmentService _attachmentService;
+        public MembersController(IMemberService memberService , IAttachmentService attachmentService)
         {
             _memberService = memberService;
+            _attachmentService= attachmentService;
         }
 
 
@@ -39,6 +41,18 @@ namespace GymManagement.PL.Controllers
             return View(member);
         }
 
+        // Action To Get MemberPhoto:
+        [HttpGet]
+        public async Task<IActionResult> Picture(int id)
+        {
+            var member = await _memberService.GetMemberDetailsByIdAsync(id);
+            if (member is null || string.IsNullOrWhiteSpace(member.Photo))
+                return NotFound();
+            var result = _attachmentService.GetFile(member.Photo ,"MembrtPhoto");
+
+            if (result is null) return null;
+            return File(result.Value.stream , result.Value.contantType);
+        }
 
 
 
@@ -61,6 +75,7 @@ namespace GymManagement.PL.Controllers
         #endregion
 
         #region Create :
+
         //Get :: BaseURL /Members /Create => Show Empty Form 
         [HttpGet]
         public IActionResult Create()
@@ -78,7 +93,7 @@ namespace GymManagement.PL.Controllers
 
             var result = await _memberService.CreateMemberAsync(model, ct); //True 
 
-            if (result)
+            if (result.success)
                 TempData["SuccessMessage"] = "Member Create Successflly";
             else
                 TempData["ErrorMessage"] = "Member Failed Create";
@@ -112,7 +127,7 @@ namespace GymManagement.PL.Controllers
             if (!ModelState.IsValid) return View(model);
             var result = await _memberService.UpdateMemberAsync(id, model, ct);
 
-            if (result)
+            if (result.success)
             {
 
 
@@ -158,7 +173,7 @@ namespace GymManagement.PL.Controllers
         {
            var result = await _memberService.DeleteMemberAsync(id);
 
-            if (result)
+            if (result.success)
                 TempData["SuccessMessage"] = "Member Deleted Successfully";
             else
                  TempData["ErrorMessage"] = "Failed To Delete Member";

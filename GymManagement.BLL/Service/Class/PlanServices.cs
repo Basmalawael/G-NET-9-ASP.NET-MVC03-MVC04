@@ -1,5 +1,7 @@
-﻿using GymManagement.BLL.Service.Interface;
+﻿using AutoMapper;
+using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
+using GymManagement.BLL.ViewModel.Common;
 using GymManagement.DAL.Models;
 using GymManagement.DAL.Repository.Classes;
 using GymManagement.DAL.Repository.Interface;
@@ -17,64 +19,82 @@ namespace GymManagement.BLL.Service.Class
         #region Connection DataBase :: 
 
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
+
 
         //Conection DataBase 
-        public PlanServices(IUnitOfWork unitOfWork)
+        public PlanServices(IUnitOfWork unitOfWork , IMapper mapper)
         {
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
         }
 
+        public async Task<Result<IEnumerable<PlanViewModel>>> GetAllPlanAsync(CancellationToken ct = default)
+        {
+         
+            var plans = await _unitOfWork.GetRepository<Plan>().GetAllAsync(ct: ct);
 
-        public async Task<PlanToUpdateViewModel> GetPlanToUpdateAsync(int planId, CancellationToken ct = default)
+      
+            var result = _mapper.Map<List<PlanViewModel>>(plans);
+
+       
+            return Result<IEnumerable<PlanViewModel>>.OK(result);
+        }
+
+        public async Task<Result<PlanViewModel>> GetByIdAsync(int planId, CancellationToken ct = default)
+        {
+            var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(planId, ct);
+            if (plan is null) return Result<PlanViewModel>.NotFound();
+
+             var result = _mapper.Map<Plan, PlanViewModel>(plan);
+
+             return Result<PlanViewModel>.OK(result);
+            
+        }
+
+        // Mapper Plan ... PlanToUpdateViewModel
+        public async Task<Result<PlanToUpdateViewModel>> GetPlanToUpdateAsync(int planId, CancellationToken ct = default)
         {
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(planId, ct);
 
             if (plan is null) return null;
-            else
-                return new PlanToUpdateViewModel()
-                {
-                    Id = plan.Id,
-                    Name = plan.Name,
-                    DurationDays = plan.DurationDays,
-                    Description = plan.Description,
-                    Price = plan.Price
-                };
 
+           var result = _mapper.Map<Plan ,  PlanToUpdateViewModel>(plan);
+
+            return Result<PlanToUpdateViewModel>.OK(result);
 
         }
 
-        public async Task<string> TogglePlanStatusAsync(int id, CancellationToken ct = default)
+
+
+        public async Task<Result> TogglePlanStatusAsync(int id, CancellationToken ct = default)
         {
+            // 1. جلب الخطة من قاعدة البيانات
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(id, ct);
 
-            if (plan is null) return "Not Found";
+            if (plan is null) return Result.NotFound("Plan Not Found");
 
-            //Check
 
-            if (plan.IsActive)
+            var hasActiveMemberships = await _unitOfWork.GetRepository<MemberShip>().AnyAysnc(m => m.PlanId == id && m.EndDate > DateTime.Now, ct);
+            // 2. التحقق من العضويات النشطة قبل الإيقاف
+            if (plan.IsActive && hasActiveMemberships)
             {
-                var hasMembership = await _unitOfWork.GetRepository<MemberShip>()
-                    .AnyAysnc(p => p.Id == id && p.EndDate > DateTime.Now, ct);
-
-                if (hasMembership) { return "HasActiveMemberships"; }   //No Delete
-
-                plan.IsActive = false;
-
+                return Result.Fail("Cannot deactivate a plan with active memberships.");
             }
-            else
-            {
-                
-                plan.IsActive = true;
-            }
+            plan.IsActive = !plan.IsActive;
             plan.UpdatedAt = DateTime.Now;
 
-            await _unitOfWork.SaveChangesAsync(ct);
+              _unitOfWork.GetRepository<Plan>().UpdateAsync(plan);
+            await _unitOfWork.SaveChangesAsync();
 
-            return "Success";
+            return Result.OK();
+
+
 
         }
 
-        public async Task<bool> UpdatePlanAysnc(int id, PlanToUpdateViewModel model, CancellationToken ct = default)
+
+        public async Task<Result> UpdatePlanAysnc(int id, PlanToUpdateViewModel model, CancellationToken ct = default)
         {
            
 
@@ -84,23 +104,20 @@ namespace GymManagement.BLL.Service.Class
             if (hasActiveMemberships)
             {
                 // اقطع العملية فوراً وارجع false، والكنترولر هيطلع ميسدج ترفض الحفظ لحماية عقودهم
-                return false;
+                return Result.Validation("Cannot update this plan because there are members with active memberships linked to it.");
             }
 
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(id, ct);
-            if (plan is null) return false;
+            if (plan is null) return Result.Validation("Plan Not Found");
 
-            plan.Price = model.Price;
-            plan.DurationDays = model.DurationDays;
-            plan.Description = model.Description;
+            _mapper.Map(model , plan) ;
         
             plan.UpdatedAt = DateTime.Now;
 
             var result = await _unitOfWork.SaveChangesAsync(ct);
 
-            return result > 0;
+            return result > 0 ? Result.OK() : Result.Fail("Failed To Update Plan");
         }
-
 
         #endregion
     }

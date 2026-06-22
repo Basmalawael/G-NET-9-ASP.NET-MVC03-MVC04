@@ -1,6 +1,8 @@
-﻿using GymManagement.BLL.Service.Class;
+﻿using AutoMapper;
+using GymManagement.BLL.Service.Class;
 using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
+using GymManagement.BLL.ViewModel.Common;
 using GymManagement.DAL.Repository.Classes;
 using GymManagement.DAL.Repository.Interface;
 using Microsoft.AspNetCore.Mvc;
@@ -16,18 +18,21 @@ namespace MVC_4____5.Controllers
     {
         private readonly IPlanServices _planServices;
         private readonly IGenericRepository<Plan> _planRepo;
+        private readonly IMapper _mapper;
 
-        public PlansController(IPlanServices planServices, IGenericRepository<Plan> planRepo)
+        public PlansController(IPlanServices planServices, IGenericRepository<Plan> planRepo , IMapper mapper)
         {
             _planServices = planServices;
             _planRepo = planRepo;
+            _mapper = mapper;
         }
 
         // Get :: URL /Plans/Index 
         public async Task<IActionResult> Index(CancellationToken ct)
         {
             var plans = await _planRepo.GetAllAsync(ct: ct);
-            return View(plans);
+            var planViewModels = _mapper.Map<IEnumerable<PlanViewModel>>(plans);
+            return View(planViewModels);
         }
 
         // Get :: URL /Plans/Details/{id}
@@ -38,28 +43,34 @@ namespace MVC_4____5.Controllers
             if (plan == null)
                 return RedirectToAction(nameof(Index));
 
-            return View(plan);
+            var planViewModel = _mapper.Map<PlanViewModel>(plan);
+
+          
+            return View(planViewModel);
         }
 
         #region Edit :
 
         // Get :: URL /Plans/Edit/{id}
-        [HttpGet]
+     
         [HttpGet]
         [Route("/Plans/Edit/{id}")]
         public async Task<IActionResult> Edit(int id, CancellationToken ct)
         {
-            var plan = await _planServices.GetPlanToUpdateAsync(id, ct);
-            if (plan == null)
+            var result = await _planServices.GetPlanToUpdateAsync(id, ct);
+            if (result == null || !result.success)
             {
                 TempData["ErrorMessage"] = "Plan Not Found !";
                 return RedirectToAction(nameof(Index));
             }
-            return View(plan);
+            var viewModel = result.value;
+
+            return View(viewModel);
+          
         } //
 
         // Post :: URL /Plans/Edit/{id}
-        [HttpPost]
+    
         [HttpPost]
         [Route("/Plans/Edit/{id}")] // 
         [ValidateAntiForgeryToken]
@@ -70,7 +81,7 @@ namespace MVC_4____5.Controllers
 
             var result = await _planServices.UpdatePlanAysnc(id, model, ct);
 
-            if (result)
+            if (result.success)
                 TempData["SuccessMessage"] = "Plan Updated Successfully";
             else
                 TempData["ErrorMessage"] = "Failed To Update Plan (Plan might have active memberships)";
@@ -79,36 +90,20 @@ namespace MVC_4____5.Controllers
         }
 
         #endregion
-
-
-
-        #region Botton
         [HttpPost]
-
-        public async Task <IActionResult> ToggleStatus(int id , CancellationToken ct)
+        public async Task<IActionResult>Activate (int id , CancellationToken ct )
         {
-            var result = await _planServices.TogglePlanStatusAsync(id ,ct);
-            if(result == "Success")
+            var result = await _planServices.TogglePlanStatusAsync(id, ct);
+            if (result.success)
             {
                 TempData["SuccessMessage"] = "Plan Status Changed";
             }
-
-            else if (result == "HasActiveMemberships")
-            {
-                TempData["ErrorMessage"] = "Cannot deactivate a plan with active memberships.";
-            }
             else
-            {
-                TempData["ErrorMessage"] = "Plan not found.";
-            }
+                TempData["ErrorMessage"] = "Failed To Toggle Plan Status";
 
             return RedirectToAction(nameof(Index));
         }
-           
-
-
-        #endregion
-
+ 
 
 
     }

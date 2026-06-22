@@ -1,4 +1,5 @@
 ﻿using GymManagement.BLL.ViewModel;
+using GymManagement.BLL.ViewModel.Common;
 using GymManagement.DAL.Models;
 using System;
 using System.Collections.Generic;
@@ -15,7 +16,7 @@ namespace GymManagement.BLL.Service.Interface
         Task<IEnumerable<TrainerViewModel>> GetAllAsync(CancellationToken ct = default);
 
         // Create Trainer :
-        Task<bool> CreateTrainerAysnc(CreateTrainerViewModel trainer, CancellationToken ct = default);
+        Task<Result> CreateTrainerAysnc(CreateTrainerViewModel trainer, CancellationToken ct = default);
 
         //Get Trainer Details :
         Task<TrainerViewModel> GetTrainerDetailsByIdAsync(int trainerId, CancellationToken ct = default);
@@ -24,9 +25,9 @@ namespace GymManagement.BLL.Service.Interface
         Task<TrainerToUpateViewModel> GetTrainerToUpdateAsync(int memberId, CancellationToken ct = default);
 
         // Update Trainer :
-        Task<bool> UpdateTrainerAysnc(int id , TrainerToUpateViewModel model , CancellationToken ct = default);
+        Task<Result> UpdateTrainerAysnc(int id , TrainerToUpateViewModel model , CancellationToken ct = default);
 
         // Delete Trainer :
-        Task<bool> DeleteTrainerAsync(int trainerId, CancellationToken ct = default);
+        Task<Result> DeleteTrainerAsync(int trainerId, CancellationToken ct = default);
     }
 }
