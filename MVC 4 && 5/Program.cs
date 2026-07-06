@@ -3,8 +3,10 @@ using GymManagement.BLL.Profiles;
 using GymManagement.BLL.Service.Class;
 using GymManagement.BLL.Service.Interface;
 using GymManagement.DAL.Context;
+using GymManagement.DAL.Models;
 using GymManagement.DAL.Repository.Classes;
 using GymManagement.DAL.Repository.Interface;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MVC1.Context;
 using System.Threading.Tasks;
@@ -19,7 +21,7 @@ namespace MVC_4____5
             var builder = WebApplication.CreateBuilder(args);
 
 
-            builder.Services.AddDbContext<GymDbContext>();
+          //  builder.Services.AddDbContext<GymDbContext>();
             builder.Services.AddControllersWithViews();
 
             //DI  //Ctor 
@@ -28,15 +30,25 @@ namespace MVC_4____5
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<UnitOfWork>(); // <-
             builder.Services.AddScoped<ITrainerService , TrainerService>(); //4 
+            builder.Services.AddScoped<IMembershipRepository, MembershipRepository>();
             builder.Services.AddScoped<IPlanServices, PlanServices>();
+            builder.Services.AddScoped<IMembershipService, MemberShipService>();
+
             builder.Services.AddScoped<ISessionRepository, SessionRepository>();
             builder.Services.AddScoped<ISessionService, SessionService>();
             builder.Services.AddScoped<IAttachmentService, AttachmentService>();
             builder.Services.AddAutoMapper(X=>X.AddProfile(new MappingProfile()));
+            builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
+                            .AddEntityFrameworkStores<GymDbContext>();
+            //??? ?? ?? Dbcontext 
 
+            builder.Services.ConfigureApplicationCookie(options =>
+            {
+                //Default Routes :
+                //  options.LoginPath = "/Account/Login";
+                //  options.AccessDeniedPath = "/Account/AccessDenied";
 
-
-
+            });
 
 
 
@@ -45,12 +57,7 @@ namespace MVC_4____5
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
             });
 
-
             var app = builder.Build();
-
-            //Seeding:
-
-            await app.MigrateAndseedDataAsync();
 
             if (!app.Environment.IsDevelopment())
             {
@@ -61,13 +68,18 @@ namespace MVC_4____5
             app.UseHttpsRedirection();
             app.UseRouting();
 
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapStaticAssets();
             app.MapControllerRoute(
                 name: "default",
-                pattern: "{controller=Home}/{action=Index}/{id?}")
+                pattern: "{controller=Account}/{action=Login}/{id?}")
                 .WithStaticAssets();
+
+            //Seeding:
+
+            await app.MigrateAndseedDataAsync();
 
             app.Run();
         }

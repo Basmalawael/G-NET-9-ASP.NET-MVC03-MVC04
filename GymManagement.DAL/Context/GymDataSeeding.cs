@@ -32,6 +32,8 @@ namespace GymManagement.DAL.Context
                     }
                     //Save Changes 
 
+                    //يأخذ القائمة التي قرأها ويجهزها للإضافة في قاعدة البيانات (تصبح حالتها في الـ Change Tracker هي Added
+                    //
                     if (dbContext.ChangeTracker.HasChanges())
 
                         await dbContext.SaveChangesAsync();
@@ -57,6 +59,7 @@ namespace GymManagement.DAL.Context
         public static List<T> LoadDataFromjsonFile<T>(string folderPath , string fileName)
         {
             //D:\ROUTE\MVC 4 && 5\MVC 4 && 5\wwwroot\          Files\plan.json
+
             var filePath = Path.Combine(folderPath , fileName);
 
             if (!File.Exists(filePath))
@@ -65,7 +68,7 @@ namespace GymManagement.DAL.Context
             //Read 
             var data = File.ReadAllText(filePath);
 
-            //Ignor 
+            //Ignor Capital and Small
 
             var option = new JsonSerializerOptions()
             {

@@ -24,7 +24,7 @@ namespace GymManagement.BLL.Service.Class
 
         public bool Delete(string fileName, string folderName)
         {
-           var fullPath =Path.Combine(_env.ContentRootPath, fileName , folderName);
+            var fullPath = Path.Combine(_env.ContentRootPath, folderName, fileName);
             try
             {
                 if (!File.Exists(fullPath)) return false;
@@ -33,7 +33,7 @@ namespace GymManagement.BLL.Service.Class
             }
             catch (Exception ex)
             {
-                _loger.LogError( ex ,"Failed To Deleted File");
+                _loger.LogError(ex, "Failed To Delete File From Path: {Path}", fullPath);
                 return false;
             }
            
@@ -53,7 +53,7 @@ namespace GymManagement.BLL.Service.Class
             var contantType = extantion switch
             {
                 ".png" => "image/png",
-                ".jpg" or "jpeg" => "image/jpeg",
+                ".jpg" or ".jpeg" => "image/jpeg", 
                 _ => "application/octet-stream" //Binary Data
             };
             return (stream, contantType);
@@ -69,7 +69,8 @@ namespace GymManagement.BLL.Service.Class
             
           //1  //Check Streamfile Size :
 
-            if(streamfile.Length > _MaxFileSize)
+          
+            if(streamfile.Length > _MaxFileSize)  // 5*1024*1024
             {
                 _loger.LogError($"File Rejected : To Large {streamfile.Length} Bytes");
                 return null;
@@ -77,6 +78,7 @@ namespace GymManagement.BLL.Service.Class
 
             //2 //Check Extantions :
             var Extantion = Path.GetExtension(fileName);
+
             if (string.IsNullOrWhiteSpace(Extantion) || !_AllowedExtention.Contains(Extantion)) 
             {
                 _loger.LogError($"File Rejected : This Extantion Not Allowed !");

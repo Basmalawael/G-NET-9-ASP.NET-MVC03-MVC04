@@ -1,11 +1,13 @@
 ﻿using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
 using GymManagement.DAL.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
 namespace MVC_4____5.Controllers
 {
+    [Authorize(Roles = "SuperAdmin")] // مسمحله انه يدخل 
     public class TrainersController : Controller
     {       // 1
             // // Connection DataBase :: TrainerSrevice

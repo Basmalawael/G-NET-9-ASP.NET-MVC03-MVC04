@@ -1,11 +1,13 @@
 ﻿using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
 namespace GymManagement.PL.Controllers
 {
     [Route("Members/[action]")]
+    [Authorize(Roles = "SuperAdmin")]
     public class MembersController : Controller
     {
         //Member Service :
@@ -78,6 +80,7 @@ namespace GymManagement.PL.Controllers
 
         //Get :: BaseURL /Members /Create => Show Empty Form 
         [HttpGet]
+        [Route("/Members/Create")]
         public IActionResult Create()
             => View();
 
@@ -86,10 +89,14 @@ namespace GymManagement.PL.Controllers
         //Create Member :
 
         [HttpPost]
+        [Route("/Members/CreateMember")]
         public async Task<IActionResult> CreateMember(CreateMemberViewModel model, CancellationToken ct)
         {
             //Check ModelStats
-            if (!ModelState.IsValid) return View(nameof(CreateMember), model); // Error 
+            if (!ModelState.IsValid)
+            {
+                return View("Create", model); // لو في خطأ validation يرجع لصفحة الـ Create
+            }
 
             var result = await _memberService.CreateMemberAsync(model, ct); //True 
 

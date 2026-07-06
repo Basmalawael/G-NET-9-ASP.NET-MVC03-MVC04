@@ -22,6 +22,26 @@ namespace GymManagement.BLL.Profiles
             SessionProfiles();
             PlanProfiles();
             TrainerProfiles();
+            MemberShips();
+        }
+        private void MemberShips()
+        {
+
+            CreateMap<CreateMemberShipViewModel, MemberShip>();
+               
+
+            CreateMap<Plan, PlanSelectViewModel>()
+            .ForMember(dest => dest.PlanName, opt => opt.MapFrom(src => src.Name));
+ 
+
+
+             CreateMap<GymManagement.DAL.Models.Member, MemberSelectViewModel>()
+            .ForMember(dest => dest.MemberName, opt => opt.MapFrom(src => src.Name));
+
+            CreateMap<MemberShip, MemberShipViewModel>()
+              .ForMember(dest => dest.MemberName, opt => opt.MapFrom(scr => scr.Member.Name))
+              .ForMember(dest => dest.PlanName, opt => opt.MapFrom(scr => scr.Plan.Name))
+               .ForMember(dest => dest.StartDate, opt => opt.MapFrom(scr => scr.CreatedAt));
         }
 
         private void MemberProfiles()

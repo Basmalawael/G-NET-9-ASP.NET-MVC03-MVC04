@@ -17,5 +17,8 @@ namespace GymManagement.DAL.Repository.Interface
         // SessionRepo
         public ISessionRepository SessionRepo { get; }
 
+        //MemberShip 
+        public IMembershipRepository MembershipRepository { get; }
+
     }
 }
