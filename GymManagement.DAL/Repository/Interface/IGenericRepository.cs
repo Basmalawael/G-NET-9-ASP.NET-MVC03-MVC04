@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 
 namespace GymManagement.DAL.Repository.Interface
 {
+    // Database :
+
     public interface IGenericRepository<T> where T : BaseEntity , new()     // Can be Obj in Class  
     {
         // Get By Id :

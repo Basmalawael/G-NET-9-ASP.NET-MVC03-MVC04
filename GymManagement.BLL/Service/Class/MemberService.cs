@@ -1,5 +1,7 @@
-﻿using GymManagement.BLL.Service.Interface;
+﻿using AutoMapper;
+using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
+using GymManagement.BLL.ViewModel.Common;
 using GymManagement.DAL.Models;
 using GymManagement.DAL.Repository.Interface;
 using MVC1.Models;
@@ -16,72 +18,76 @@ namespace GymManagement.BLL.Service.Class
     public class MemberService : IMemberService
     {
         private readonly IUnitOfWork _unitOfWork;
-
-        //Conection DataBase 
-        public MemberService(IUnitOfWork unitOfWork)
+        private readonly IMapper _mapper;
+        private readonly IAttachmentService _attachmentService;
+        //Conection 
+        public MemberService(IUnitOfWork unitOfWork , IMapper mapper ,IAttachmentService attachmentService)
         {
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
+            _attachmentService = attachmentService;
         }
 
 
-        public async Task<bool> CreateMemberAsync(CreateMemberViewModel model, CancellationToken ct = default)
+        public async Task<Result> CreateMemberAsync(CreateMemberViewModel model, CancellationToken ct = default)
         {
             var EmailEx = await _unitOfWork.GetRepository<Member>().AnyAysnc(X => X.Email == model.Email);
 
+            if (EmailEx) { return Result.Validation("This email address is already registered."); }
+
             var PhoneEx = await _unitOfWork.GetRepository<Member>().AnyAysnc(X => X.Phone == model.Phone);
 
-            if (EmailEx || PhoneEx) return false;
+           if (PhoneEx) { return Result.Validation("This phone number is already in use by another member."); }
+
+            //Upload Photo :
+            var storedPhotoName = await _attachmentService.UploadAysnc(model.ProfilePhoto.OpenReadStream(),model.ProfilePhoto.FileName, "MembersPhoto");
+            if (string.IsNullOrWhiteSpace(storedPhotoName)) return Result.Validation("Not Found");
 
             // Add Table Member 
 
-            var member = new Member()
+            //CreateMemberViewModel => Member 
+
+            var member = _mapper.Map<Member>(model);
+            member.ProfilePhoto = storedPhotoName;
+         
+            _unitOfWork.GetRepository<Member>().AddAsync(member); // Repo ,,, Add
+
+            var result = await _unitOfWork.SaveChangesAsync(ct);   // Unit of Work .. Save 
+
+            if( result > 0 )
             {
-                Name = model.Name,
-                Phone = model.Phone,
-                Email = model.Email,
-                Gender =model.Gender,
-                DateOfBirth = model.DateOfBirth,
-
-                Address = new Address()
-                {
-                    City = model.City,
-                    Street=model.Street,
-                    BuldingNumber= model.BuildingNumber
-                },
-
-                HealthRecord = new HealthRecord()
-                {
-                    BloodType = model.HealthRecordViewModel.BloodType,
-                    Note      = model.HealthRecordViewModel.Note,
-                    Height    = model.HealthRecordViewModel.Height,
-                    Weight    = model.HealthRecordViewModel.Weight
-                }
-
-            };
-
-           _unitOfWork.GetRepository<Member>().AddAsync(member); // Repo ,,, Add
-            var result = await _unitOfWork.SaveChangesAsync();   // Unit of Work .. Save 
-            return result > 0; //True 
+               return Result.OK(); 
+            }
+          _attachmentService.Delete(storedPhotoName, "MemberPhoto"); 
+           return Result.Fail("Failed To Create Member"); //True 
 
         }
 
 
-        public async Task<bool> DeleteMemberAsync(int memberId, CancellationToken ct = default)
+        public async Task<Result> DeleteMemberAsync(int memberId)
         {
-            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(memberId, ct);
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(memberId);
 
-            if (member is null) return false;
+            if (member is null) return Result.Validation("Member Not Found");
 
 
-           var HasActiveBooking = await _unitOfWork.GetRepository<Booking>().AnyAysnc(B=>B.MemberId == memberId && B.Session.StartDate > DateTime.Now);//Exception  
-            if (HasActiveBooking) return false;
+            var HasActiveBooking = await _unitOfWork.GetRepository<Booking>()
+
+                    .AnyAysnc(B => B.MemberId == memberId && B.Session != null && B.Session.StartDate > DateTime.Now);
+
+            if (HasActiveBooking)
+            {
+                return Result.Validation("Cannot delete member because they have an active session booking.");
+            }
 
             _unitOfWork.GetRepository<Member>().DeleteAsync(member);
 
-            var result = await _unitOfWork.SaveChangesAsync();
+             await _unitOfWork.SaveChangesAsync();
 
-            return result > 0;
+            return Result.OK();
         }
+
+    
 
         public async Task<IEnumerable<MemberViewModel>> GetAllAsync(CancellationToken ct = default)
         {
@@ -94,19 +100,11 @@ namespace GymManagement.BLL.Service.Class
 
             foreach (var member in members)
             {
-                var memberViewModel = new MemberViewModel()
-                {
-                    Name   = member.Name,
-                    Email  = member.Email,
-                    Phone  = member.Phone,
-                    Photo  = member.ProfilePhoto,
-                    Id     = member.Id,
-                    Gender = member.Gender.ToString()
-                };
+                var memberViewModel = _mapper.Map<Member, MemberViewModel>(member);
+
                 memberVM.Add(memberViewModel);
             }
             return memberVM;
-
 
         }
 
@@ -118,16 +116,8 @@ namespace GymManagement.BLL.Service.Class
 
             //Table = Member
             //Return = Member view Model 
-            var model = new MemberViewModel()
-            {
-                Name = member.Name,
-                Phone = member.Phone,
-                Email = member.Email,
-                Photo = member.ProfilePhoto,
-                Gender = member.Gender.ToString(),
-                DateOfBirth = member.DateOfBirth.ToShortDateString(),
-                Address = $"{member.Address.BuldingNumber} - { member.Address.Street} - {member.Address.City}"
-            };
+
+            var model = _mapper.Map<Member, MemberViewModel>(member);
 
             //Check 
             var ActiveMembership = await _unitOfWork.GetRepository<MemberShip>().FirstOrDefaultAsync(X => X.MemberId == memberId && X.EndDate > DateTime.Now);
@@ -144,17 +134,13 @@ namespace GymManagement.BLL.Service.Class
 
         public async Task<HealthRecordViewModel> GetMemberHealthRecord(int memberId, CancellationToken ct)
         {
+            // Data Base 1 // 2 Re
             var record = await _unitOfWork.GetRepository<HealthRecord>().FirstOrDefaultAsync(X => X.MemberId == memberId, ct : ct); 
 
-            if (record is null) return null;
+            if (record is null) return null; 
 
-            return new HealthRecordViewModel()
-            { 
-                Height    = record.Height,
-                Weight    = record.Weight,
-                BloodType = record.BloodType,
-                Note      = record.Note
-            };
+            return _mapper.Map<HealthRecord, HealthRecordViewModel>(record);
+  
 
         }
 
@@ -164,61 +150,33 @@ namespace GymManagement.BLL.Service.Class
             if (member is null) return null;
 
             else
-                return new MemberToUpdateViewModel()
-                {
-                    Name  = member.Name,
-                    Email = member.Email,
-                    Phone = member.Phone,
-                    City  = member.Address.City,
-                    Street= member.Address.Street,
-                    Photo = member.ProfilePhoto,
-                    BuildingNumber = member.Address.BuldingNumber
-                 
-                };
+                return _mapper.Map<Member , MemberToUpdateViewModel>(member);
         }
 
-        public async Task<bool> UpdateMemberAsync(int id, MemberToUpdateViewModel model, CancellationToken ct = default)
+        public async Task<Result> UpdateMemberAsync(int id, MemberToUpdateViewModel model, CancellationToken ct = default)
         {
         
             var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
 
-         
-            if (member == null)
-            {
-                return false; 
-            }
 
-         
-            var EmailEx = await _unitOfWork.GetRepository<Member>().AnyAysnc(M => M.Email == model.Email && M.Id != id);
-            var PhoneEx = await _unitOfWork.GetRepository<Member>().AnyAysnc(M => M.Phone == model.Phone && M.Id != id);
+            var EmailEx = await _unitOfWork.GetRepository<Member>().AnyAysnc(X => X.Email == model.Email && X.Id != id, ct);
 
-            if (EmailEx || PhoneEx) return false;
+            if (EmailEx) { return Result.Validation("This email address is already registered."); }
 
-         
-            member.Phone = model.Phone;
-            member.Email = model.Email;
-            member.Name = model.Name; 
+            var PhoneEx = await _unitOfWork.GetRepository<Member>().AnyAysnc(X => X.Phone == model.Phone && X.Id != id, ct);
 
-        
-            if (member.Address == null)
-            {
-                member.Address = new Address();
-            }
+            if (PhoneEx) { return Result.Validation("This phone number is already in use by another member."); }
 
-            member.Address.BuldingNumber = model.BuildingNumber;
-            member.Address.Street = model.Street;
-            member.Address.City = model.City;
 
+            _mapper.Map (model ,member);
             member.UpdatedAt = DateTime.Now;
 
-        
-             _unitOfWork.GetRepository<Member>().UpdateAsync(member);
-            var result = await _unitOfWork.SaveChangesAsync();
-            return result > 0;
+      
+
+            var result = await _unitOfWork.SaveChangesAsync(ct);
+
+            return result > 0 ? Result.OK() : Result.Fail("Failed To UpdateMember");
         }
 
-     
-    
-    
     }
 }

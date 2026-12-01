@@ -1,18 +1,22 @@
 ﻿using GymManagement.BLL.Service.Interface;
 using GymManagement.BLL.ViewModel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
 namespace GymManagement.PL.Controllers
 {
     [Route("Members/[action]")]
+    [Authorize(Roles = "SuperAdmin")]
     public class MembersController : Controller
     {
         //Member Service :
         private readonly IMemberService _memberService;
-        public MembersController(IMemberService memberService)
+        private readonly IAttachmentService _attachmentService;
+        public MembersController(IMemberService memberService , IAttachmentService attachmentService)
         {
             _memberService = memberService;
+            _attachmentService= attachmentService;
         }
 
 
@@ -39,6 +43,18 @@ namespace GymManagement.PL.Controllers
             return View(member);
         }
 
+        // Action To Get MemberPhoto:
+        [HttpGet]
+        public async Task<IActionResult> Picture(int id)
+        {
+            var member = await _memberService.GetMemberDetailsByIdAsync(id);
+            if (member is null || string.IsNullOrWhiteSpace(member.Photo))
+                return NotFound();
+            var result = _attachmentService.GetFile(member.Photo ,"MembrtPhoto");
+
+            if (result is null) return null;
+            return File(result.Value.stream , result.Value.contantType);
+        }
 
 
 
@@ -61,8 +77,10 @@ namespace GymManagement.PL.Controllers
         #endregion
 
         #region Create :
+
         //Get :: BaseURL /Members /Create => Show Empty Form 
         [HttpGet]
+        [Route("/Members/Create")]
         public IActionResult Create()
             => View();
 
@@ -71,14 +89,18 @@ namespace GymManagement.PL.Controllers
         //Create Member :
 
         [HttpPost]
+        [Route("/Members/CreateMember")]
         public async Task<IActionResult> CreateMember(CreateMemberViewModel model, CancellationToken ct)
         {
             //Check ModelStats
-            if (!ModelState.IsValid) return View(nameof(CreateMember), model); // Error 
+            if (!ModelState.IsValid)
+            {
+                return View("Create", model); // لو في خطأ validation يرجع لصفحة الـ Create
+            }
 
             var result = await _memberService.CreateMemberAsync(model, ct); //True 
 
-            if (result)
+            if (result.success)
                 TempData["SuccessMessage"] = "Member Create Successflly";
             else
                 TempData["ErrorMessage"] = "Member Failed Create";
@@ -112,7 +134,7 @@ namespace GymManagement.PL.Controllers
             if (!ModelState.IsValid) return View(model);
             var result = await _memberService.UpdateMemberAsync(id, model, ct);
 
-            if (result)
+            if (result.success)
             {
 
 
@@ -135,10 +157,12 @@ namespace GymManagement.PL.Controllers
         #endregion
 
         #region Delete :
+
         //Get :: BaseURL/ Members /Delete/{id} => show Validation Page 
-        public async Task<IActionResult> Delete(int id, CancellationToken ct)
+        [HttpGet]
+        public async Task<IActionResult>Delete(int id)
         {
-            var member = await _memberService.GetMemberDetailsByIdAsync(id, ct);
+            var member = await _memberService.GetMemberDetailsByIdAsync(id);
 
             if (member is null)
             {
@@ -150,21 +174,19 @@ namespace GymManagement.PL.Controllers
 
         }
    
-                [HttpPost]
-                public async Task<IActionResult> DeleteConfirmed([FromRoute] int id , CancellationToken ct)
-                {
-                    var result = await _memberService.DeleteMemberAsync(id, ct);
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id )
+        {
+           var result = await _memberService.DeleteMemberAsync(id);
 
-                    if (result)
-                        TempData["SuccessMessage"] = "Member Deleted Successfully";
-                    else
-                        TempData["ErrorMessage"] = "Failed To Delete Member";
-                    return RedirectToAction(nameof(Index));
-                }
+            if (result.success)
+                TempData["SuccessMessage"] = "Member Deleted Successfully";
+            else
+                 TempData["ErrorMessage"] = "Failed To Delete Member";
+                   return RedirectToAction(nameof(Index));
+        }
 
-
-
- 
         #endregion
     }
 }

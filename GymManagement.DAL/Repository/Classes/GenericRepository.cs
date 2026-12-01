@@ -30,7 +30,7 @@ namespace GymManagement.DAL.Repository.Classes
         //Any Aysnc :
         public async Task<bool> AnyAysnc(Expression<Func<T, bool>> Predicate, CancellationToken ct = default)
         {
-            return await _dbcontext.Set<T>().AsNoTracking().AllAsync(Predicate,ct);
+            return await _dbcontext.Set<T>().AsNoTracking().AnyAsync(Predicate,ct);
 ;        }
 
         // Delted Aysnc :
@@ -41,11 +41,12 @@ namespace GymManagement.DAL.Repository.Classes
         }
         //
         public async Task<T> FirstOrDefaultAsync(Expression<Func<T, bool>> predicate, bool tracking = false, CancellationToken ct = default)
-        { 
+        {
+            //IQueryable علي مستوي الدانا بيز   ,,<IEnumerable> علي مستوي الابلكيشن 
                                                    //True                        false 
             IQueryable<T> Query = tracking ? _dbcontext.Set<T>() : _dbcontext.Set<T>().AsNoTracking();
 
-            return await Query.FirstOrDefaultAsync(predicate);
+            return await Query.FirstOrDefaultAsync(predicate ,ct);
         }
           
         //Get All Async :
@@ -59,6 +60,7 @@ namespace GymManagement.DAL.Repository.Classes
         // Get ByIdAsync :
 
         public async Task<T?> GetByIdAsync(int id, CancellationToken ct = default)
+
          => await _dbcontext.Set<T>().FindAsync(id, ct);
 
         //Update Async :

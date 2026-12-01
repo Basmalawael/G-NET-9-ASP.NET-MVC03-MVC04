@@ -1,4 +1,5 @@
 ﻿using GymManagement.DAL.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using MVC1.FluentConfigration;
 using MVC1.Models;
@@ -6,7 +7,7 @@ using System.Reflection;
 
 namespace MVC1.Context
 {
-    public class GymDbContext :DbContext
+    public class GymDbContext : IdentityDbContext<ApplicationUser>
     { 
         public GymDbContext(DbContextOptions<GymDbContext> options) : base(options)
         {
@@ -15,6 +16,7 @@ namespace MVC1.Context
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            base.OnModelCreating(modelBuilder);
            modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());   
         }
 
